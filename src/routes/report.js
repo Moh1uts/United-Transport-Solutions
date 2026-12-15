@@ -5,6 +5,7 @@ const prisma = require('../db');
 const { requireLogin } = require('../middleware/auth');
 const { generateMonthlyReportPdf } = require('../services/report');
 const { generateFacturesExcel, generateCashExcel, generateRecouvrementExcel } = require('../services/excelReports');
+const { CHANNELS, channelKeyFor, channelLabel } = require('../services/channels');
 
 router.use(requireLogin);
 
@@ -193,6 +194,59 @@ router.get('/rapport-recouvrement/download', async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="Rapport_Recouvrement.xlsx"`);
   res.send(buffer);
+});
+
+// ---------------------------------------------------------------------------
+// Rapport Canaux - which marketing channel actually brings business?
+//
+// Takes every demande CREATED in the chosen period (or all time) and follows
+// it down the funnel, grouped by where it came from (client.channel, see
+// services/channels.js):
+//   Demandes -> Tarif envoyé -> Accepté -> Terminé (succès) -> CA / Marge
+// CA and Marge come from that client's invoices, whenever they were issued,
+// so a lead from October that ships in November still counts for October.
+// ---------------------------------------------------------------------------
+async function computeChannelReport(monthParam) {
+  const allTime = monthParam === 'all';
+  const { start, end, label, monthParam: mp } = monthBounds(allTime ? undefined : monthParam);
+
+  const clients = await prisma.client.findMany({
+    where: allTime ? {} : { createdAt: { gte: start, lt: end } },
+    include: {
+      events: { where: { type: { in: ['ready_to_work', 'moved_active', 'client_accepted'] } }, select: { type: true } },
+      invoices: { where: { archived: false, isPlaceholder: false }, select: { facturationUTS: true, amountTTC: true, netteUTS: true } }
+    }
+  });
+
+  const rows = {};
+  for (const c of clients) {
+    const key = channelKeyFor(c);
+    const r = rows[key] || (rows[key] = { key, label: channelLabel(key), leads: 0, quoted: 0, accepted: 0, won: 0, revenue: 0, margin: 0 });
+    const types = new Set(c.events.map((e) => e.type));
+    r.leads += 1;
+    if (types.has('ready_to_work') || ['waiting', 'active', 'finished'].includes(c.status)) r.quoted += 1;
+    if (types.has('moved_active') || types.has('client_accepted') || c.clientResponse === 'accepted' || ['active', 'finished'].includes(c.status)) r.accepted += 1;
+    if (c.outcome === 'success') r.won += 1;
+    for (const inv of c.invoices) {
+      r.revenue += inv.facturationUTS != null ? inv.facturationUTS : (inv.amountTTC || 0);
+      r.margin += inv.netteUTS || 0;
+    }
+  }
+
+  // Fixed order (same as the channel list), legacy buckets last.
+  const order = [...Object.keys(CHANNELS), '_legacy_website', '_legacy_manual'];
+  const list = order.filter((k) => rows[k]).map((k) => rows[k]);
+  const totals = list.reduce((t, r) => {
+    for (const f of ['leads', 'quoted', 'accepted', 'won', 'revenue', 'margin']) t[f] += r[f];
+    return t;
+  }, { leads: 0, quoted: 0, accepted: 0, won: 0, revenue: 0, margin: 0 });
+
+  return { rows: list, totals, label: allTime ? 'depuis le début' : label, monthParam: allTime ? 'all' : mp, allTime };
+}
+
+router.get('/rapport-canaux', async (req, res) => {
+  const data = await computeChannelReport(req.query.month);
+  res.render('rapport_canaux', data);
 });
 
 module.exports = router;

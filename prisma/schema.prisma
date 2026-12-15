@@ -66,6 +66,20 @@ model Client {
   notes          String?
 
   source         String   // "website" | "manual"
+
+  // --- Lead attribution (where the lead came from) - see services/channels.js ---
+  // All optional, so rows created before this existed keep working (they
+  // show up as "avant le suivi" in the Rapport Canaux page).
+  channel        String?  // google_ads | organic_search | cold_email | linkedin | facebook | marketplace | network | whatsapp | referral | phone | direct | other
+  utmSource      String?  // from the link the visitor clicked (?utm_source=...)
+  utmMedium      String?
+  utmCampaign    String?
+  utmTerm        String?  // Google Ads keyword, when the ad passes it
+  utmContent     String?
+  gclid          String?  // Google Ads click id - lets Google Ads learn which clicks became real quotes
+  landingPage    String?  // first page of the site the visitor saw
+  referrer       String?  // site they came from (google.com, linkedin.com, ...)
+  firstVisitAt   DateTime? // when that first visit happened (can be days before the quote)
   status         String   @default("potential") // "potential" | "waiting" | "active" | "refused" | "finished"
   refusalReason  String?
   outcome        String?  // "success" | "failed" - set when status becomes "finished"

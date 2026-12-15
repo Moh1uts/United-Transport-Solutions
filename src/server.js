@@ -27,6 +27,8 @@ app.set('trust proxy', 1);
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+// Lets every view print a lead's channel in French, e.g. channelLabel(client)
+app.locals.channelLabel = require('./services/channels').channelLabel;
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: true }));

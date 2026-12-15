@@ -25,6 +25,7 @@
         <a href="/rapport-factures">Rapport Factures</a>
         <a href="/rapport-cash">Rapport Cash</a>
         <a href="/rapport-recouvrement">Recouvrement</a>
+        <a href="/rapport-canaux">Rapport Canaux</a>
       </div>
     </details>
     <a href="/clients/new">+ Ajouter une demande</a>
@@ -51,7 +52,7 @@
           <th>Nature</th>
           <th>Dimensions</th>
           <% if (category === 'waiting') { %><th>Réponse client</th><% } %>
-          <th>Source</th>
+          <th>Provenance</th>
           <% if (category === 'finished') { %><th>Résultat</th><th>Facture(s) / Payé</th><% } %>
           <th>Reçu le</th>
         </tr>
@@ -76,7 +77,7 @@
                 <% } %>
               </td>
             <% } %>
-            <td><%= c.source %></td>
+            <td><%= channelLabel(c) %></td>
             <% if (category === 'finished') { %>
               <td>
                 <% if (c.outcome === 'success') { %><span class="badge success">Succès</span><% } %>

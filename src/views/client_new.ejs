@@ -25,6 +25,7 @@
         <a href="/rapport-factures">Rapport Factures</a>
         <a href="/rapport-cash">Rapport Cash</a>
         <a href="/rapport-recouvrement">Recouvrement</a>
+        <a href="/rapport-canaux">Rapport Canaux</a>
       </div>
     </details>
     <a href="/clients/new">+ Ajouter une demande</a>
@@ -208,6 +209,15 @@
         </select>
       </div>
       <div><label>ICE (si société)</label><input name="ice"></div>
+      <div class="full">
+        <label>Comment nous a-t-il trouvé ?</label>
+        <select name="channel">
+          <option value="">— Choisir —</option>
+          <% Object.keys(channels).filter(k => k !== 'direct').forEach(k => { %>
+            <option value="<%= k %>"><%= channels[k] %></option>
+          <% }) %>
+        </select>
+      </div>
       <div class="full"><label>Notes</label><textarea name="notes"></textarea></div>
     </div>
     <button class="btn" type="submit" style="margin-top:16px;">Ajouter la demande et envoyer la confirmation</button>

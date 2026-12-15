@@ -16,6 +16,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../db');
 const { notifyClient, notifyOwnerNewQuote } = require('../services/notify');
+const { sanitizeAttribution, inferWebsiteChannel } = require('../services/channels');
 
 const WINDOW_MS = 60 * 1000; // 1 minute
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -81,6 +82,12 @@ router.post('/api/public/quote', rateLimit, checkApiKey, async (req, res) => {
     : [];
   const firstBox = dimensions[0] || sanitizeBox({ longueur: b.longueur, largeur: b.largeur, hauteur: b.hauteur });
 
+  // Where did this visitor come from? (Google Ads, LinkedIn, a cold email
+  // link, ...) - captured by the website when they first landed, see
+  // services/channels.js.
+  const attribution = sanitizeAttribution(b.attribution);
+  const channel = inferWebsiteChannel(attribution);
+
   try {
     const client = await prisma.client.create({
       data: {
@@ -104,6 +111,8 @@ router.post('/api/public/quote', rateLimit, checkApiKey, async (req, res) => {
         preferredDate: b.preferredDate ? String(b.preferredDate).slice(0, 50) : null,
         notes: b.notes ? String(b.notes).slice(0, 1000) : null,
         source: 'website',
+        channel,
+        ...attribution,
         status: 'potential'
       }
     });

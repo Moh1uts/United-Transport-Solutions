@@ -8,6 +8,7 @@ const { notifyClient } = require('../services/notify');
 const { generateInvoicePdf } = require('../services/invoicePdf');
 const { groupDimensions, formatDimensionGroups } = require('../services/dimensions');
 const { COUNTRIES, getAirportsForCountry } = require('../services/airports');
+const { CHANNELS, normalizeManualChannel } = require('../services/channels');
 
 router.use(requireLogin);
 
@@ -90,7 +91,7 @@ router.get('/finished', async (req, res) => {
 // Manual client creation (phone / email intake)
 // ---------------------------------------------------------------------------
 router.get('/clients/new', (req, res) => {
-  res.render('client_new', { error: null, countries: COUNTRIES });
+  res.render('client_new', { error: null, countries: COUNTRIES, channels: CHANNELS });
 });
 
 // A single box's dimensions coming from the manual creation form's hidden
@@ -156,6 +157,7 @@ router.post('/clients', async (req, res) => {
         preferredDate: b.preferredDate || null,
         notes: b.notes || null,
         source: 'manual',
+        channel: normalizeManualChannel(b.channel),
         status: 'potential'
       }
     });
@@ -168,7 +170,7 @@ router.post('/clients', async (req, res) => {
     res.redirect(`/clients/${client.id}`);
   } catch (err) {
     console.error(err);
-    res.render('client_new', { error: "Impossible de créer la demande. Vérifiez les champs et réessayez.", countries: COUNTRIES });
+    res.render('client_new', { error: "Impossible de créer la demande. Vérifiez les champs et réessayez.", countries: COUNTRIES, channels: CHANNELS });
   }
 });
 
